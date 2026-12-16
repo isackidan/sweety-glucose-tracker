@@ -2,6 +2,35 @@
 
 A blood glucose journal built with React, Express and PostgreSQL for the Kenpath junior full stack assignment.
 
+## Project structure
+
+```text
+sweety/
+├── frontend/                 React UI and Vite configuration
+│   └── src/
+├── backend/
+│   ├── src/
+│   │   ├── app.js            Express setup and dependency wiring
+│   │   ├── index.js          Start HTTP server and serve production frontend
+│   │   ├── routes/           URLs and HTTP methods
+│   │   ├── controllers/      Read requests and send HTTP responses
+│   │   ├── services/         Business rules and use cases
+│   │   ├── repositories/     Parameterized PostgreSQL queries
+│   │   ├── validators/       Input validation
+│   │   ├── middleware/       Authentication and central error handling
+│   │   ├── config/           PostgreSQL connection pool
+│   │   ├── database/         Schema, migration and demo seed
+│   │   └── utils/            Date/report helpers and application errors
+│   └── test/                 Unit and real PostgreSQL API tests
+├── .env.example
+└── compose.yaml
+```
+
+Request flow: **route → controller → service → repository → PostgreSQL**.
+For example, `POST /api/readings` reaches `reading.routes.js`, then the controller calls the service to validate the reading. The repository saves it for the authenticated user. The controller sends the result; expected errors go through the central error middleware. Express 5 forwards rejected async handlers to that middleware.
+
+The backend receives its database and JWT secret through `createApp(db, secret)`, so importing the app does not start a server or open a database connection. Tests can supply an isolated database without changing production code. Repositories always scope patient queries by user ID.
+
 ## Development
 
 Requires Node.js 22+, npm and PostgreSQL 17 (or Docker Compose).
@@ -17,6 +46,13 @@ npm run dev
 ```
 
 Open http://localhost:5173. API: http://localhost:3001/api.
+Root commands run both workspaces. To run each side in separate terminals:
+
+```sh
+npm run dev -w backend
+npm run dev -w frontend
+```
+
 If using an existing PostgreSQL installation, create a database and set DATABASE_URL instead of running Docker.
 
 Demo login: `demo@sweety.local` / `SweetyDemo123!`. Seed uses fictional readings, never real patient data. Rerunning seed replaces only the demo user's readings.
@@ -56,7 +92,7 @@ Authenticated endpoints require `Authorization: Bearer <token>`. Slots: `morning
 - [x] Verify API registration/login, ownership, CRUD and reports against local PostgreSQL.
 - [x] Run tests and production build.
 - [x] Capture screenshots of login, daily readings and reports using demo data.
-- [ ] Push regular commits to a public GitHub repository.
+- [x] Push regular commits to a public GitHub repository.
 - [ ] Reply to the original email with repository and screenshots by 19 December 2026.
 
 Integration tests create an isolated temporary schema and drop it afterward; use a local test database with schema creation permission. CI runs the full tests against PostgreSQL. Browser smoke checks cover demo login, required-value feedback and editing with report updates.

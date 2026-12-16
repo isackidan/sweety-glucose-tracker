@@ -25,7 +25,10 @@ test(
       await admin.end();
     });
     await pool.query(
-      await readFile(new URL("../src/schema.sql", import.meta.url), "utf8"),
+      await readFile(
+        new URL("../src/database/schema.sql", import.meta.url),
+        "utf8",
+      ),
     );
     const api = request(
       createApp(pool, "test-secret-that-is-at-least-32-characters"),
@@ -38,6 +41,18 @@ test(
       return r.body.token;
     };
     assert.equal((await api.get("/api/readings")).status, 401);
+    assert.equal((await api.get("/api/health")).body.status, "ok");
+    assert.equal(
+      (await api.get("/api/readings").set("Authorization", "Bearer invalid"))
+        .status,
+      401,
+    );
+    const malformed = await api
+      .post("/api/auth/login")
+      .set("Content-Type", "application/json")
+      .send("{");
+    assert.equal(malformed.status, 400);
+    assert.equal(malformed.body.error, "Invalid JSON request.");
     const alice = await register("alice@example.test"),
       bob = await register("bob@example.test");
     const {
@@ -76,6 +91,19 @@ test(
     const auth = (token) => ({ Authorization: `Bearer ${token}` });
     const add = (token, data) =>
       api.post("/api/readings").set(auth(token)).send(data);
+    assert.equal((await api.get("/api/unknown").set(auth(alice))).status, 404);
+    assert.equal(
+      (await api.get("/api/readings?page=0").set(auth(alice))).status,
+      400,
+    );
+    assert.equal(
+      (await api.get("/api/readings?date=2026-02-30").set(auth(alice))).status,
+      400,
+    );
+    assert.equal(
+      (await api.delete("/api/readings/invalid").set(auth(alice))).status,
+      404,
+    );
     const base = { date: "2026-10-15", slot: "morning", value: 101 };
     for (const value of ["", null, 39, 601, 120.5])
       assert.equal((await add(alice, { ...base, value })).status, 400);

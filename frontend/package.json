@@ -1,5 +1,5 @@
 {
-  "name": "sweety-client",
+  "name": "sweety-frontend",
   "private": true,
   "type": "module",
   "scripts": {
