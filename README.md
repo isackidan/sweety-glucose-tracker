@@ -22,7 +22,8 @@ If using an existing PostgreSQL installation, create a database and set DATABASE
 Demo login: `demo@sweety.local` / `SweetyDemo123!`. Seed uses fictional readings, never real patient data. Rerunning seed replaces only the demo user's readings.
 
 ```sh
-npm test
+npm test # unit tests; database integration test skips without TEST_DATABASE_URL
+TEST_DATABASE_URL=postgresql://sweety:sweety_local@localhost:5432/sweety npm test
 npm run build
 # Serve built client and API together on port 3001:
 npm start
@@ -52,8 +53,10 @@ Authenticated endpoints require `Authorization: Bearer <token>`. Slots: `morning
 
 ## Submission checklist
 
-- [ ] Run against PostgreSQL and verify registration, login, reading CRUD and reports.
-- [ ] Run tests and production build.
+- [x] Verify API registration/login, ownership, CRUD and reports against local PostgreSQL.
+- [x] Run tests and production build.
 - [ ] Capture screenshots of login, daily readings and reports using demo data.
 - [ ] Push regular commits to a public GitHub repository.
 - [ ] Reply to the original email with repository and screenshots by 19 December 2026.
+
+Integration tests create an isolated temporary schema and drop it afterward; use a local test database with schema creation permission. CI runs the full tests against PostgreSQL. Browser smoke checks cover demo login, required-value feedback and editing with report updates.
