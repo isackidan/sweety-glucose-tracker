@@ -13,3 +13,10 @@ CREATE TABLE IF NOT EXISTS readings (
  UNIQUE(user_id, date, slot)
 );
 CREATE INDEX IF NOT EXISTS readings_user_date ON readings(user_id, date);
+
+CREATE TABLE IF NOT EXISTS auth_sessions (
+ token_id UUID PRIMARY KEY,
+ user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ expires_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS auth_sessions_expiry ON auth_sessions(expires_at);

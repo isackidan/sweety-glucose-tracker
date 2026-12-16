@@ -2,7 +2,8 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import { today } from "./utils/glucose.js";
-import { authenticate } from "./middleware/auth.middleware.js";
+import { createSessionRepository } from "./repositories/session.repository.js";
+import { authenticate, protectWrites } from "./middleware/auth.middleware.js";
 import { errorHandler, notFound } from "./middleware/error.middleware.js";
 import { createUserRepository } from "./repositories/user.repository.js";
 import { createReadingRepository } from "./repositories/reading.repository.js";
@@ -20,20 +21,29 @@ import { createReportRouter } from "./routes/report.routes.js";
 // Compose dependencies here; importing this app never opens a database or HTTP port.
 export function createApp(db, secret) {
   const app = express();
-  const auth = createAuthService(createUserRepository(db), secret);
+  const sessions = createSessionRepository(db);
+  const requireAuth = authenticate(secret, sessions);
+  const auth = createAuthService(createUserRepository(db), secret, sessions);
   const readings = createReadingService(createReadingRepository(db));
   const reports = createReportService(createReportRepository(db));
 
   app.use(helmet());
   app.use(
-    cors({ origin: process.env.CLIENT_ORIGIN || "http://localhost:5173" }),
+    cors({
+      origin: process.env.CLIENT_ORIGIN || "http://localhost:5173",
+      credentials: true,
+    }),
   );
   app.use(express.json({ limit: "10kb" }));
   app.get("/api/health", (_req, res) =>
     res.json({ status: "ok", today: today() }),
   );
-  app.use("/api/auth", createAuthRouter(createAuthController(auth)));
-  app.use("/api", authenticate(secret));
+  app.use("/api", protectWrites);
+  app.use(
+    "/api/auth",
+    createAuthRouter(createAuthController(auth), requireAuth),
+  );
+  app.use("/api", requireAuth);
   app.use(
     "/api/readings",
     createReadingRouter(createReadingController(readings)),

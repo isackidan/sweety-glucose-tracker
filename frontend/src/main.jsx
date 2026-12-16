@@ -18,6 +18,7 @@ const displayDate = (d) =>
 function App() {
   const [session, setSession] = useState(null),
     [register, setRegister] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
   const [date, setDate] = useState(localToday),
     [today, setToday] = useState(localToday);
   const [reports, setReports] = useState(null),
@@ -32,9 +33,9 @@ function App() {
   async function api(path, options = {}) {
     const res = await fetch(`/api${path}`, {
       ...options,
+      credentials: "include",
       headers: {
         "Content-Type": "application/json",
-        ...(session ? { Authorization: `Bearer ${session.token}` } : {}),
         ...options.headers,
       },
     });
@@ -48,6 +49,29 @@ function App() {
       throw new Error(data.error || "Request failed.");
     }
     return data;
+  }
+  useEffect(() => {
+    fetch("/api/auth/me", { credentials: "include" })
+      .then(async (response) => {
+        if (response.ok) setSession(await response.json());
+      })
+      .catch(() => setError("Could not restore your session. Please log in."))
+      .finally(() => setCheckingSession(false));
+  }, []);
+  async function logout() {
+    setBusy(true);
+    setError("");
+    try {
+      await api("/auth/logout", { method: "POST", body: "{}" });
+      setSession(null);
+      setReports(null);
+      reset();
+      setMessage("");
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setBusy(false);
+    }
   }
   useEffect(() => {
     fetch("/api/health")
@@ -93,7 +117,7 @@ function App() {
         method: "POST",
         body: JSON.stringify(data),
       });
-      setSession(result);
+      setSession({ user: result.user });
       setMessage("");
     } catch (e) {
       setError(e.message);
@@ -168,6 +192,12 @@ function App() {
       )}
     </>
   );
+  if (checkingSession)
+    return (
+      <main className="auth-card">
+        <p role="status">Checking your session…</p>
+      </main>
+    );
   if (!session)
     return (
       <div className="auth-layout">
@@ -277,15 +307,7 @@ function App() {
           <span className="journal-label">YOUR GLUCOSE JOURNAL</span>
           <div className="account">
             <span>{session.user.name}</span>
-            <button
-              onClick={() => {
-                setSession(null);
-                setReports(null);
-                reset();
-                setError("");
-                setMessage("");
-              }}
-            >
+            <button onClick={logout} disabled={busy}>
               Log out
             </button>
           </div>
