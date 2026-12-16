@@ -20,3 +20,6 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
  expires_at TIMESTAMPTZ NOT NULL
 );
 CREATE INDEX IF NOT EXISTS auth_sessions_expiry ON auth_sessions(expires_at);
+
+ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS refresh_hash TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS auth_sessions_refresh_hash ON auth_sessions(refresh_hash);

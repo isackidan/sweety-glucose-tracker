@@ -177,6 +177,97 @@ test(
       ).status,
       401,
     );
+    const cookieFor = (response, name) =>
+      response.headers["set-cookie"]
+        .find((c) => c.startsWith(name + "="))
+        .split(";")[0];
+    const origin = "http://127.0.0.1:5174";
+    const localLogin = await api
+      .post("/api/auth/login")
+      .set("Origin", origin)
+      .send({ email: "alice@example.test", password: "Password123!" });
+    assert.equal(localLogin.status, 200);
+    assert.equal(localLogin.headers["access-control-allow-origin"], origin);
+    const refreshCookie = cookieFor(localLogin, "sweety_refresh");
+    assert.equal(localLogin.body.refreshToken, undefined);
+    const accessClaims = jwt.decode(localLogin.body.token);
+    assert.equal(accessClaims.exp - accessClaims.iat, 15 * 60);
+    const expiredAccess = jwt.sign(
+      { sub: accessClaims.sub, jti: accessClaims.jti, type: "access" },
+      "test-secret-that-is-at-least-32-characters",
+      { expiresIn: -1, issuer: "sweety", audience: "sweety-api" },
+    );
+    assert.equal(
+      (
+        await api
+          .get("/api/auth/me")
+          .set("Authorization", `Bearer ${expiredAccess}`)
+      ).status,
+      401,
+    );
+    const refreshRequest = (c) =>
+      api
+        .post("/api/auth/refresh")
+        .set("Origin", origin)
+        .set("Cookie", c)
+        .send({});
+    const renewed = await refreshRequest(refreshCookie);
+    assert.equal(renewed.status, 200);
+    assert.notEqual(cookieFor(renewed, "sweety_refresh"), refreshCookie);
+    assert.equal((await refreshRequest(refreshCookie)).status, 401);
+    assert.equal(
+      (
+        await api
+          .get("/api/auth/me")
+          .set("Cookie", cookieFor(renewed, "sweety_session"))
+      ).status,
+      200,
+    );
+    const nextCookie = cookieFor(renewed, "sweety_refresh");
+    const raced = await Promise.all([
+      refreshRequest(nextCookie),
+      refreshRequest(nextCookie),
+    ]);
+    assert.deepEqual(raced.map((r) => r.status).sort(), [200, 401]);
+    const winner = raced.find((r) => r.status === 200);
+    const refreshStored = await pool.query(
+      "SELECT refresh_hash,expires_at FROM auth_sessions WHERE token_id=$1",
+      [accessClaims.jti],
+    );
+    assert.match(refreshStored.rows[0].refresh_hash, /^[a-f0-9]{64}$/);
+    assert.ok(
+      !cookieFor(winner, "sweety_refresh").includes(
+        refreshStored.rows[0].refresh_hash,
+      ),
+    );
+    const logoutRefresh = await api
+      .post("/api/auth/logout")
+      .set("Origin", origin)
+      .set("Cookie", cookieFor(winner, "sweety_session"))
+      .send({});
+    assert.equal(logoutRefresh.status, 204);
+    assert.equal(
+      (await refreshRequest(cookieFor(winner, "sweety_refresh"))).status,
+      401,
+    );
+    assert.equal(
+      (await refreshRequest(cookieFor(boundary, "sweety_refresh"))).status,
+      401,
+    );
+    assert.equal(
+      (
+        await api
+          .post("/api/auth/refresh")
+          .set("Origin", "https://evil.example")
+          .set("Cookie", nextCookie)
+          .send({})
+      ).status,
+      403,
+    );
+    assert.equal(
+      duplicate.body.error,
+      "This email is already registered. Please log in or use another email.",
+    );
     const auth = (token) => ({ Authorization: `Bearer ${token}` });
     const add = (token, data) =>
       api.post("/api/readings").set(auth(token)).send(data);
