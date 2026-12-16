@@ -69,13 +69,15 @@ npm start
 
 - POST /api/auth/register: {name, email, password}
 - POST /api/auth/login: {email, password}
+- GET /api/auth/me: restore the authenticated user
+- POST /api/auth/logout: revoke the current session and clear its cookie
 - GET /api/readings?date=YYYY-MM-DD&page=1&limit=20
 - POST /api/readings: {date, slot, value}
 - PUT /api/readings/:id: {date, slot, value}
 - DELETE /api/readings/:id
 - GET /api/reports?date=YYYY-MM-DD
 
-Authenticated endpoints require `Authorization: Bearer <token>`. Slots: `morning`, `after_breakfast`, `after_lunch`, `after_dinner`. Reports return daily, month-to-date and previous-month summaries. Reading IDs are scoped to the authenticated user. Database constraints enforce integer values and one reading per slot per user per day, including concurrent requests.
+Browser requests use an HttpOnly, SameSite=Strict JWT cookie (Secure in production). API clients may use `Authorization: Bearer <token>`. Cookie-authenticated writes require a trusted Origin matching CLIENT_ORIGIN and JSON content. Configure CLIENT_ORIGIN to the actual frontend origin, including when serving the production build. JWT signatures, issuer, audience, expiry and an active PostgreSQL session are checked on every authenticated request. Slots: `morning`, `after_breakfast`, `after_lunch`, `after_dinner`. Reports return daily, month-to-date and previous-month summaries. Reading IDs are scoped to the authenticated user. Database constraints enforce integer values and one reading per slot per user per day, including concurrent requests.
 
 ## Notes
 
@@ -83,9 +85,9 @@ Authenticated endpoints require `Authorization: Bearer <token>`. Slots: `morning
 - APP_TIMEZONE (default Asia/Kolkata) defines today for future-date validation. Dates are calendar dates, not timestamps.
 - Monthly means the full month before the selected date's month. Average is rounded to one decimal; count is zero and min/max/average are null for empty reports.
 - Four fixed slots plus a unique constraint guarantee at most four daily readings. On conflict the API explains the duplicate slot.
-- Passwords are hashed with bcrypt (bcryptjs). Password length is 8–72 UTF-8 bytes. Tokens expire after 8 hours and stay in browser memory; reload requires login.
+- Passwords are hashed with bcrypt (bcryptjs). Password length is 8–72 UTF-8 bytes. JWT sessions expire after 8 hours. The browser restores the user through `/api/auth/me` after reload. Logout deletes the current PostgreSQL session, so replaying its old JWT is rejected. Other devices remain logged in. Run `npm run db:migrate` after this auth upgrade; old tokens require a new login. Expired session rows can be periodically deleted. Refresh tokens, OAuth, email verification and password reset are future work; this is a custom Express/PostgreSQL flow, not Supabase Auth.
 - No clinical interpretation or treatment advice is provided. Values and records are patient-entered.
-- With more time: secure cookie sessions and CSRF protection, password reset, accessibility testing, migrations with version tracking, broader browser testing and deployment.
+- With more time: password reset, email verification, accessibility testing, migrations with version tracking, broader browser testing and deployment.
 
 ## Submission checklist
 

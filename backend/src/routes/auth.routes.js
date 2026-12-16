@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 
-export function createAuthRouter(controller) {
+export function createAuthRouter(controller, authenticate) {
   const router = Router();
   router.use(
     rateLimit({
@@ -14,5 +14,7 @@ export function createAuthRouter(controller) {
   );
   router.post("/register", controller.register);
   router.post("/login", controller.login);
+  router.get("/me", authenticate, controller.me);
+  router.post("/logout", authenticate, controller.logout);
   return router;
 }

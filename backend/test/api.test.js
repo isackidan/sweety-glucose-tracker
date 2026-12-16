@@ -5,6 +5,7 @@ import pg from "pg";
 import request from "supertest";
 import { createApp } from "../src/app.js";
 import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 
 test(
   "PostgreSQL API: auth, ownership, CRUD, concurrency and reports",
@@ -87,6 +88,94 @@ test(
           .send({ email: "ALICE@example.test", password: "Password123!" })
       ).status,
       200,
+    );
+    for (const password of ["1234567", "é".repeat(37)]) {
+      const invalid = await api
+        .post("/api/auth/register")
+        .send({ name: "Short", email: "short@example.test", password });
+      assert.equal(invalid.status, 400);
+      assert.match(invalid.body.error, /at least 8/);
+    }
+    const boundary = await api.post("/api/auth/register").send({
+      name: "Boundary",
+      email: "boundary@example.test",
+      password: "12345678",
+    });
+    assert.equal(boundary.status, 201);
+    const duplicate = await api.post("/api/auth/register").send({
+      name: "Again",
+      email: "  ALICE@EXAMPLE.TEST  ",
+      password: "Password123!",
+    });
+    assert.equal(duplicate.status, 409);
+    const login = await api
+      .post("/api/auth/login")
+      .send({ email: "alice@example.test", password: "Password123!" });
+    const cookie = login.headers["set-cookie"][0].split(";")[0];
+    assert.match(login.headers["set-cookie"][0], /HttpOnly/);
+    assert.match(login.headers["set-cookie"][0], /SameSite=Strict/);
+    const restored = await api.get("/api/auth/me").set("Cookie", cookie);
+    assert.equal(restored.status, 200);
+    assert.equal(restored.body.user.email, "alice@example.test");
+    assert.equal(restored.body.user.password_hash, undefined);
+    const blocked = await api
+      .post("/api/auth/logout")
+      .set("Cookie", cookie)
+      .set("Origin", "https://evil.example")
+      .send({});
+    assert.equal(blocked.status, 403);
+    assert.equal(
+      (await api.post("/api/auth/logout").set("Cookie", cookie).send({}))
+        .status,
+      403,
+    );
+    const logout = await api
+      .post("/api/auth/logout")
+      .set("Cookie", cookie)
+      .set("Origin", "http://localhost:5173")
+      .send({});
+    assert.equal(logout.status, 204);
+    assert.match(logout.headers["set-cookie"][0], /Expires=Thu, 01 Jan 1970/);
+    assert.equal(
+      (await api.get("/api/auth/me").set("Cookie", cookie)).status,
+      401,
+    );
+    assert.equal(
+      (
+        await api
+          .get("/api/auth/me")
+          .set("Authorization", `Bearer ${login.body.token}`)
+      ).status,
+      401,
+    );
+    const claims = jwt.decode(boundary.body.token);
+    const expired = jwt.sign(
+      { sub: claims.sub, jti: claims.jti },
+      "test-secret-that-is-at-least-32-characters",
+      { expiresIn: -1, issuer: "sweety", audience: "sweety-api" },
+    );
+    assert.equal(
+      (await api.get("/api/auth/me").set("Authorization", `Bearer ${expired}`))
+        .status,
+      401,
+    );
+    const tampered = boundary.body.token.slice(0, -5) + "xxxxx";
+    assert.equal(
+      (await api.get("/api/auth/me").set("Authorization", `Bearer ${tampered}`))
+        .status,
+      401,
+    );
+    await pool.query(
+      "UPDATE auth_sessions SET expires_at=NOW()-INTERVAL '1 hour' WHERE token_id=$1",
+      [claims.jti],
+    );
+    assert.equal(
+      (
+        await api
+          .get("/api/auth/me")
+          .set("Authorization", `Bearer ${boundary.body.token}`)
+      ).status,
+      401,
     );
     const auth = (token) => ({ Authorization: `Bearer ${token}` });
     const add = (token, data) =>
