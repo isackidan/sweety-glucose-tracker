@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readingError, ranges, dateError, today } from "../src/domain.js";
+import {
+  readingError,
+  ranges,
+  dateError,
+  today,
+} from "../src/utils/glucose.js";
 const base = { date: "2026-10-15", slot: "morning", value: 110 };
 test("required, integer and inclusive glucose bounds", () => {
   for (const value of ["", null, undefined])

@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
-import { pool } from "./db.js";
-import { today, ranges, slots } from "./domain.js";
+import { pool } from "../config/db.js";
+import { today, ranges, slots } from "../utils/glucose.js";
 const client = await pool.connect();
 try {
   await client.query("BEGIN");

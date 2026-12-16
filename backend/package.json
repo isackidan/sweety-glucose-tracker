@@ -1,12 +1,12 @@
 {
-  "name": "sweety-server",
+  "name": "sweety-backend",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "node --env-file=../.env --watch src/index.js",
     "start": "node --env-file=../.env src/index.js",
-    "db:migrate": "node --env-file=../.env src/migrate.js",
-    "db:seed": "node --env-file=../.env src/seed.js",
+    "db:migrate": "node --env-file=../.env src/database/migrate.js",
+    "db:seed": "node --env-file=../.env src/database/seed.js",
     "test": "node --test"
   },
   "dependencies": {
