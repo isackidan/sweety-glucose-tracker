@@ -69,6 +69,7 @@ npm start
 
 - POST /api/auth/register: {name, email, password}
 - POST /api/auth/login: {email, password}
+- POST /api/auth/refresh: rotate the HttpOnly refresh cookie and issue a new access token
 - GET /api/auth/me: restore the authenticated user
 - POST /api/auth/logout: revoke the current session and clear its cookie
 - GET /api/readings?date=YYYY-MM-DD&page=1&limit=20
@@ -77,7 +78,7 @@ npm start
 - DELETE /api/readings/:id
 - GET /api/reports?date=YYYY-MM-DD
 
-Browser requests use an HttpOnly, SameSite=Strict JWT cookie (Secure in production). API clients may use `Authorization: Bearer <token>`. Cookie-authenticated writes require a trusted Origin matching CLIENT_ORIGIN and JSON content. Configure CLIENT_ORIGIN to the actual frontend origin, including when serving the production build. JWT signatures, issuer, audience, expiry and an active PostgreSQL session are checked on every authenticated request. Slots: `morning`, `after_breakfast`, `after_lunch`, `after_dinner`. Reports return daily, month-to-date and previous-month summaries. Reading IDs are scoped to the authenticated user. Database constraints enforce integer values and one reading per slot per user per day, including concurrent requests.
+Browser requests use an HttpOnly, SameSite=Strict JWT cookie (Secure in production). API clients may use `Authorization: Bearer <token>`. Cookie-authenticated writes require a trusted Origin matching the configured CLIENT_ORIGINS (or CLIENT_ORIGIN) and JSON content. Development additionally permits only localhost/127.0.0.1 on ports 5173/5174. Production uses only configured origins. Vite uses strict port 5173 so a second dev server fails visibly instead of silently choosing another port. Configure CLIENT_ORIGINS to the actual frontend origins, including when serving the production build. JWT signatures, issuer, audience, expiry and an active PostgreSQL session are checked on every authenticated request. Slots: `morning`, `after_breakfast`, `after_lunch`, `after_dinner`. Reports return daily, month-to-date and previous-month summaries. Reading IDs are scoped to the authenticated user. Database constraints enforce integer values and one reading per slot per user per day, including concurrent requests.
 
 ## Notes
 
@@ -85,7 +86,7 @@ Browser requests use an HttpOnly, SameSite=Strict JWT cookie (Secure in producti
 - APP_TIMEZONE (default Asia/Kolkata) defines today for future-date validation. Dates are calendar dates, not timestamps.
 - Monthly means the full month before the selected date's month. Average is rounded to one decimal; count is zero and min/max/average are null for empty reports.
 - Four fixed slots plus a unique constraint guarantee at most four daily readings. On conflict the API explains the duplicate slot.
-- Passwords are hashed with bcrypt (bcryptjs). Password length is 8–72 UTF-8 bytes. JWT sessions expire after 8 hours. The browser restores the user through `/api/auth/me` after reload. Logout deletes the current PostgreSQL session, so replaying its old JWT is rejected. Other devices remain logged in. Run `npm run db:migrate` after this auth upgrade; old tokens require a new login. Expired session rows can be periodically deleted. Refresh tokens, OAuth, email verification and password reset are future work; this is a custom Express/PostgreSQL flow, not Supabase Auth.
+- Passwords are hashed with bcrypt (bcryptjs). Password length is 8–72 UTF-8 bytes. Access JWTs expire after 15 minutes. An opaque refresh token rotates atomically on each use and is stored only as a SHA-256 hash in PostgreSQL. Refreshing does not extend the absolute 8-hour session. The frontend performs one shared refresh request and retries a protected request once after a 401. JWT sessions expire after 8 hours. The browser restores the user through `/api/auth/me` after reload. Logout deletes the current PostgreSQL session, so replaying its old JWT is rejected. Other devices remain logged in. Run `npm run db:migrate` after this auth upgrade; old tokens require a new login. Expired session rows can be periodically deleted. OAuth, email verification and password reset are future work; this is a custom Express/PostgreSQL flow, not Supabase Auth.
 - No clinical interpretation or treatment advice is provided. Values and records are patient-entered.
 - With more time: password reset, email verification, accessibility testing, migrations with version tracking, broader browser testing and deployment.
 
@@ -104,3 +105,5 @@ Integration tests create an isolated temporary schema and drop it afterward; use
 ![Login](screenshots/login.jpg)
 
 ![Daily readings and reports](screenshots/dashboard.jpg)
+
+Signup with an existing email returns 409: “This email is already registered. Please log in or use another email.” Login with an existing email and correct password succeeds. An initial 401 from `/auth/me` while signed out is expected; 403 indicates a blocked origin. Tokens require login again when the session reaches eight hours.

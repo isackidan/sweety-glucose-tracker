@@ -1,3 +1,4 @@
+import { apiFetch } from "./api.js";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
@@ -31,14 +32,7 @@ function App() {
     [message, setMessage] = useState("");
   const [pendingDelete, setPendingDelete] = useState(null);
   async function api(path, options = {}) {
-    const res = await fetch(`/api${path}`, {
-      ...options,
-      credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-        ...options.headers,
-      },
-    });
+    const res = await apiFetch(path, options);
     if (res.status === 204) return null;
     const data = await res.json();
     if (!res.ok) {
@@ -51,7 +45,7 @@ function App() {
     return data;
   }
   useEffect(() => {
-    fetch("/api/auth/me", { credentials: "include" })
+    apiFetch("/auth/me")
       .then(async (response) => {
         if (response.ok) setSession(await response.json());
       })

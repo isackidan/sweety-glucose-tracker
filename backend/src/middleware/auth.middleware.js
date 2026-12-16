@@ -1,5 +1,14 @@
+import { allowedOrigins } from "../config/origins.js";
 import jwt from "jsonwebtoken";
 import { AppError } from "../utils/AppError.js";
+export function readCookie(req, name) {
+  return req.headers.cookie
+    ?.split(";")
+    .map((value) => value.trim())
+    .find((value) => value.startsWith(name + "="))
+    ?.slice(name.length + 1);
+}
+export const refreshCookieName = "sweety_refresh";
 export const cookieName = "sweety_session";
 export function cookieOptions() {
   return {
@@ -25,6 +34,7 @@ export function authenticate(secret, sessions) {
         audience: "sweety-api",
       });
       if (
+        payload.type !== "access" ||
         !/^[1-9]\d*$/.test(payload.sub) ||
         !/^[0-9a-f-]{36}$/.test(payload.jti)
       )
@@ -46,12 +56,15 @@ export function authenticate(secret, sessions) {
 // Requests without Origin remain available to non-browser API clients.
 export function protectWrites(req, _res, next) {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
-  const allowed = process.env.CLIENT_ORIGIN || "http://localhost:5173";
-  if (req.headers.origin && req.headers.origin !== allowed)
+  const allowed = allowedOrigins();
+  if (req.headers.origin && !allowed.includes(req.headers.origin))
     return next(new AppError(403, "Request origin is not allowed."));
   if (req.headers["sec-fetch-site"] === "cross-site")
     return next(new AppError(403, "Cross-site requests are not allowed."));
-  if (req.headers.cookie?.includes(cookieName + "=") && !req.headers.origin)
+  if (
+    (readCookie(req, cookieName) || readCookie(req, refreshCookieName)) &&
+    !req.headers.origin
+  )
     return next(new AppError(403, "A trusted request origin is required."));
   if (
     (["POST", "PUT", "PATCH"].includes(req.method) ||

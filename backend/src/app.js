@@ -1,3 +1,4 @@
+import { allowedOrigins } from "./config/origins.js";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -30,7 +31,7 @@ export function createApp(db, secret) {
   app.use(helmet());
   app.use(
     cors({
-      origin: process.env.CLIENT_ORIGIN || "http://localhost:5173",
+      origin: allowedOrigins(),
       credentials: true,
     }),
   );
