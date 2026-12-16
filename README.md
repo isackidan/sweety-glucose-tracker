@@ -1,0 +1,59 @@
+# Sweety
+
+A blood glucose journal built with React, Express and PostgreSQL for the Kenpath junior full stack assignment.
+
+## Development
+
+Requires Node.js 22+, npm and PostgreSQL 17 (or Docker Compose).
+
+```sh
+npm install
+cp .env.example .env
+# Replace JWT_SECRET in .env with a random secret of at least 32 characters.
+docker compose up -d db
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+Open http://localhost:5173. API: http://localhost:3001/api.
+If using an existing PostgreSQL installation, create a database and set DATABASE_URL instead of running Docker.
+
+Demo login: `demo@sweety.local` / `SweetyDemo123!`. Seed uses fictional readings, never real patient data. Rerunning seed replaces only the demo user's readings.
+
+```sh
+npm test
+npm run build
+# Serve built client and API together on port 3001:
+npm start
+```
+
+## API
+
+- POST /api/auth/register: {name, email, password}
+- POST /api/auth/login: {email, password}
+- GET /api/readings?date=YYYY-MM-DD&page=1&limit=20
+- POST /api/readings: {date, slot, value}
+- PUT /api/readings/:id: {date, slot, value}
+- DELETE /api/readings/:id
+- GET /api/reports?date=YYYY-MM-DD
+
+Authenticated endpoints require `Authorization: Bearer <token>`. Slots: `morning`, `after_breakfast`, `after_lunch`, `after_dinner`. Reports return daily, month-to-date and previous-month summaries. Reading IDs are scoped to the authenticated user. Database constraints enforce integer values and one reading per slot per user per day, including concurrent requests.
+
+## Notes
+
+- PostgreSQL is used because the assignment explicitly requires it despite the MERN wording.
+- APP_TIMEZONE (default Asia/Kolkata) defines today for future-date validation. Dates are calendar dates, not timestamps.
+- Monthly means the full month before the selected date's month. Average is rounded to one decimal; count is zero and min/max/average are null for empty reports.
+- Four fixed slots plus a unique constraint guarantee at most four daily readings. On conflict the API explains the duplicate slot.
+- Passwords are hashed with bcrypt (bcryptjs). Password length is 8–72 UTF-8 bytes. Tokens expire after 8 hours and stay in browser memory; reload requires login.
+- No clinical interpretation or treatment advice is provided. Values and records are patient-entered.
+- With more time: secure cookie sessions and CSRF protection, password reset, accessibility testing, migrations with version tracking, broader browser testing and deployment.
+
+## Submission checklist
+
+- [ ] Run against PostgreSQL and verify registration, login, reading CRUD and reports.
+- [ ] Run tests and production build.
+- [ ] Capture screenshots of login, daily readings and reports using demo data.
+- [ ] Push regular commits to a public GitHub repository.
+- [ ] Reply to the original email with repository and screenshots by 19 December 2026.
