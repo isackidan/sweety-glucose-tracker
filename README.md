@@ -55,7 +55,7 @@ npm run dev -w frontend
 
 If using an existing PostgreSQL installation, create a database and set DATABASE_URL instead of running Docker.
 
-Demo login: `demo@sweety.local` / `SweetyDemo123!`. Seed uses fictional readings, never real patient data. Rerunning seed replaces only the demo user's readings.
+Demo login: `demo@sweety.local` / `SweetyDemo123!`. Seed uses fictional readings, never real patient data. The seed adds missing demo slots without overwriting existing readings. It fills the complete previous calendar month and four example days in each of the 22 earlier months.
 
 ```sh
 npm test # unit tests; database integration test skips without TEST_DATABASE_URL
@@ -84,7 +84,11 @@ The frontend uses Tailwind CSS. Login and signup live in `frontend/src/auth/`. A
 
 Browser requests use an HttpOnly, SameSite=Strict JWT cookie (Secure in production). API clients may use `Authorization: Bearer <token>`. Cookie-authenticated writes require a trusted Origin matching the configured CLIENT_ORIGINS (or CLIENT_ORIGIN) and JSON content. Development additionally permits only localhost/127.0.0.1 on ports 5173/5174. Production uses only configured origins. Vite uses strict port 5173 so a second dev server fails visibly instead of silently choosing another port. Configure CLIENT_ORIGINS to the actual frontend origins, including when serving the production build. JWT signatures, issuer, audience, expiry and an active PostgreSQL session are checked on every authenticated request. Slots: `morning`, `after_breakfast`, `after_lunch`, `after_dinner`. Reports return daily, month-to-date and previous-month summaries. Reading IDs are scoped to the authenticated user. Database constraints enforce integer values and one reading per slot per user per day, including concurrent requests.
 
+Monthly history endpoint: `GET /api/reports/history?from=2026-03&to=2026-04`. Both selected months are included.
+
 The month-to-date trend chart plots the average for each day with readings up to the selected date. Expand “View daily averages” for the dates, exact averages and reading counts.
+
+Recent readings lists the latest five entries across dates. Expand **Daily readings** for every reading on the selected date. **Report history** compares up to 24 months and shows a row even when a month is empty. The current month is partial. **Print / Save PDF** opens the browser print dialog for the report table.
 
 ## Notes
 

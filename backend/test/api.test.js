@@ -343,6 +343,45 @@ test(
       { date: "2026-10-01", count: 1, average: 80 },
       { date: "2026-10-15", count: 4, average: 130.3 },
     ]);
+    const history = await api
+      .get("/api/reports/history?from=2025-12&to=2026-10")
+      .set(auth(alice));
+    assert.equal(history.status, 200);
+    assert.equal(history.body.months.length, 11);
+    assert.deepEqual(history.body.months[0], {
+      month: "2025-12",
+      count: 0,
+      lowest: null,
+      highest: null,
+      average: null,
+    });
+    assert.deepEqual(history.body.months.at(-2), {
+      month: "2026-09",
+      count: 2,
+      lowest: 50,
+      highest: 150,
+      average: 100,
+    });
+    assert.equal(history.body.months.at(-1).count, 5);
+    const bobHistory = await api
+      .get("/api/reports/history?from=2026-09&to=2026-10")
+      .set(auth(bob));
+    assert.deepEqual(
+      bobHistory.body.months.map((month) => month.count),
+      [0, 1],
+    );
+    for (const query of [
+      "from=2026-13&to=2026-10",
+      "from=2026-10&to=2026-09",
+      "from=2026-10&to=2999-01",
+      "from=2000-01&to=2026-10",
+    ]) {
+      assert.equal(
+        (await api.get("/api/reports/history?" + query).set(auth(alice)))
+          .status,
+        400,
+      );
+    }
     assert.equal(reports.monthToDate.count, 5);
     assert.equal(reports.monthly.count, 2);
     assert.equal(reports.monthly.average, 100);

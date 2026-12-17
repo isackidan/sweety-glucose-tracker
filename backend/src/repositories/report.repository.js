@@ -1,5 +1,20 @@
 export function createReportRepository(db) {
   return {
+    async summarizeMonths(userId, start, end) {
+      const { rows } = await db.query(
+        `WITH months AS (
+          SELECT month_start FROM generate_series($2::date::timestamp, $3::date::timestamp, interval '1 month') AS m(month_start)
+        )
+        SELECT to_char(m.month_start, 'YYYY-MM') AS month,
+          count(r.id)::int AS count, min(r.value) AS lowest, max(r.value) AS highest,
+          round(avg(r.value), 1)::float AS average
+        FROM months m LEFT JOIN readings r ON r.user_id = $1
+          AND r.date >= m.month_start AND r.date < m.month_start + interval '1 month'
+        GROUP BY m.month_start ORDER BY m.month_start`,
+        [userId, start, end],
+      );
+      return rows;
+    },
     async summarize(userId, period) {
       // One statement keeps all three summaries on one database snapshot.
       const { rows } = await db.query(
