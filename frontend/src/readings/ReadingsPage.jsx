@@ -1,3 +1,4 @@
+import GlucoseTrend from "./GlucoseTrend.jsx";
 import React, { useEffect, useState } from "react";
 import { Notice, inputClass, primaryButton } from "../ui.jsx";
 const slots = {
@@ -421,6 +422,9 @@ export default function ReadingsPage({
             );
           })}
         </div>
+        {reports && (
+          <GlucoseTrend report={reports.monthToDate} formatDate={displayDate} />
+        )}
         <footer className="mt-8 flex flex-wrap justify-between gap-2 text-xs text-muted">
           A little consistency goes a long way.{" "}
           <span>Sweety is a personal record, not medical advice.</span>

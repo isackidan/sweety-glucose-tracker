@@ -84,6 +84,8 @@ The frontend uses Tailwind CSS. Login and signup live in `frontend/src/auth/`. A
 
 Browser requests use an HttpOnly, SameSite=Strict JWT cookie (Secure in production). API clients may use `Authorization: Bearer <token>`. Cookie-authenticated writes require a trusted Origin matching the configured CLIENT_ORIGINS (or CLIENT_ORIGIN) and JSON content. Development additionally permits only localhost/127.0.0.1 on ports 5173/5174. Production uses only configured origins. Vite uses strict port 5173 so a second dev server fails visibly instead of silently choosing another port. Configure CLIENT_ORIGINS to the actual frontend origins, including when serving the production build. JWT signatures, issuer, audience, expiry and an active PostgreSQL session are checked on every authenticated request. Slots: `morning`, `after_breakfast`, `after_lunch`, `after_dinner`. Reports return daily, month-to-date and previous-month summaries. Reading IDs are scoped to the authenticated user. Database constraints enforce integer values and one reading per slot per user per day, including concurrent requests.
 
+The month-to-date trend chart plots the average for each day with readings up to the selected date. Expand “View daily averages” for the dates, exact averages and reading counts.
+
 ## Notes
 
 - PostgreSQL is used because the assignment explicitly requires it despite the MERN wording.
