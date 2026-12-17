@@ -339,6 +339,10 @@ test(
     assert.equal(reports.daily.lowest, 100);
     assert.equal(reports.daily.highest, 161);
     assert.equal(reports.daily.readings.length, 4);
+    assert.deepEqual(reports.monthToDate.trend, [
+      { date: "2026-10-01", count: 1, average: 80 },
+      { date: "2026-10-15", count: 4, average: 130.3 },
+    ]);
     assert.equal(reports.monthToDate.count, 5);
     assert.equal(reports.monthly.count, 2);
     assert.equal(reports.monthly.average, 100);
