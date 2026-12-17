@@ -65,6 +65,10 @@ npm run build
 npm start
 ```
 
+If startup reports `ECONNREFUSED`, start the PostgreSQL instance specified by `DATABASE_URL`, then run `npm run db:migrate` and restart the app. For the Docker setup above, start it with `docker compose up -d --wait db`.
+
+The frontend uses Tailwind CSS. Login and signup live in `frontend/src/auth/`. Adding, editing, deleting and reporting on readings lives in `frontend/src/readings/ReadingsPage.jsx`.
+
 ## API
 
 - POST /api/auth/register: {name, email, password}
