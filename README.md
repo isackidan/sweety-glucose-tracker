@@ -33,25 +33,56 @@ The backend receives its database and JWT secret through `createApp(db, secret)`
 
 ## Development
 
-Requires Node.js 22+, npm and PostgreSQL 17 (or Docker Compose).
+Requires Node.js 22+, npm and Docker Compose, or an existing PostgreSQL installation.
+
+Run the commands below from the repository root, which contains `package.json` and `compose.yaml`. If your terminal is in `backend` or `frontend`, run `cd ..` first. Copy `.env.example` only when setting up a new checkout, as copying it again replaces your saved local configuration.
+
+The Docker database uses host port **5433** to avoid clashing with a system PostgreSQL server on 5432. The container itself listens on 5432. `POSTGRES_PORT`, `DATABASE_URL` and `TEST_DATABASE_URL` in `.env` must use the same host port.
 
 ```sh
 npm install
 cp .env.example .env
-# Replace JWT_SECRET in .env with a random secret of at least 32 characters.
-docker compose up -d db
+# Create a random local JWT secret without printing it:
+node --input-type=module -e 'import {readFileSync,writeFileSync} from "node:fs"; import {randomBytes} from "node:crypto"; const text=readFileSync(".env","utf8"); writeFileSync(".env",text.replace(/^JWT_SECRET=.*$/m,"JWT_SECRET="+randomBytes(32).toString("hex")));'
+docker compose up -d --wait db
 npm run db:migrate
 npm run db:seed
 npm run dev
 ```
 
 Open http://localhost:5173. API: http://localhost:3001/api.
-Root commands run both workspaces. To run each side in separate terminals:
+
+**The root `npm run dev` starts both the frontend and backend. Leave that terminal running while using the app.** This completes startup. Opening another terminal and starting the frontend again produces `Port 5173 is already in use`.
+
+For subsequent starts, run these commands from the repository root:
+
+```sh
+docker compose up -d --wait db
+npm run dev
+```
+
+To stop both app servers, press **Ctrl+C** in the terminal running the root command. The database continues running. Stop it separately with `docker compose stop db` when finished.
+
+<details>
+<summary>Alternative: run frontend and backend in two terminals</summary>
+
+First stop the combined root dev command with Ctrl+C. Use the commands below instead of the root `npm run dev`.
+
+Terminal 1, from the repository root:
 
 ```sh
 npm run dev -w backend
+```
+
+Terminal 2, from the repository root:
+
+```sh
 npm run dev -w frontend
 ```
+
+Stop each terminal with Ctrl+C when finished.
+
+</details>
 
 If using an existing PostgreSQL installation, create a database and set DATABASE_URL instead of running Docker.
 
@@ -59,13 +90,23 @@ Demo login: `demo@sweety.local` / `SweetyDemo123!`. Seed uses fictional readings
 
 ```sh
 npm test # unit tests; database integration test skips without TEST_DATABASE_URL
-TEST_DATABASE_URL=postgresql://sweety:sweety_local@localhost:5432/sweety npm test
+TEST_DATABASE_URL=postgresql://sweety:sweety_local@127.0.0.1:5433/sweety npm test
 npm run build
 # Serve built client and API together on port 3001:
 npm start
 ```
 
 If startup reports `ECONNREFUSED`, start the PostgreSQL instance specified by `DATABASE_URL`, then run `npm run db:migrate` and restart the app. For the Docker setup above, start it with `docker compose up -d --wait db`.
+
+### Troubleshooting setup
+
+- **Address already in use** when Docker starts: choose a free host port, such as 5435. Set `POSTGRES_PORT=5435` and change both database URLs to use `127.0.0.1:5435`. Run `docker compose up -d --wait db` again and confirm it finishes successfully before migrating.
+- **Password authentication failed** after Docker failed to start: check the database URL port. You may be connecting to a different PostgreSQL server. For this Docker setup the username is `sweety`, password is `sweety_local`, and database is `sweety`. Credentials on an existing Docker data volume are those used when it was first created.
+- **Connection refused**: run `docker compose ps` and check that the database is healthy, then compare the host port with `DATABASE_URL`.
+- **JWT_SECRET error**: run the secret-generation command above once in the project root.
+- **Frontend port 5173 is in use**: an existing frontend is already running. Open http://localhost:5173 to use it, or press Ctrl+C in its existing terminal before restarting. If the root dev command is running, it already owns the frontend and backend.
+
+After initial setup, start the app with `docker compose up -d --wait db`, then `npm run dev`. You can stop the database with `docker compose stop db`. Its volume keeps your data.
 
 The frontend uses Tailwind CSS. Login and signup live in `frontend/src/auth/`. Adding, editing, deleting and reporting on readings lives in `frontend/src/readings/ReadingsPage.jsx`.
 
