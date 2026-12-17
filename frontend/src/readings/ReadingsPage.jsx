@@ -1,3 +1,5 @@
+import ReportHistory from "./ReportHistory.jsx";
+import ReadingList from "./ReadingList.jsx";
 import GlucoseTrend from "./GlucoseTrend.jsx";
 import React, { useEffect, useState } from "react";
 import { Notice, inputClass, primaryButton } from "../ui.jsx";
@@ -32,6 +34,7 @@ export default function ReadingsPage({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState("");
+  const [recent, setRecent] = useState([]);
   const [pendingDelete, setPendingDelete] = useState(null);
   useEffect(() => {
     fetch("/api/health")
@@ -50,10 +53,15 @@ export default function ReadingsPage({
     setLoading(true);
     setReports(null);
     setError("");
-    api(`/reports?date=${encodeURIComponent(date)}`, {
-      signal: controller.signal,
-    })
-      .then(setReports)
+    const options = { signal: controller.signal };
+    Promise.all([
+      api(`/reports?date=${encodeURIComponent(date)}`, options),
+      api("/readings?page=1&limit=5", options),
+    ])
+      .then(([summary, list]) => {
+        setReports(summary);
+        setRecent(list.readings);
+      })
       .catch((e) => {
         if (e.name !== "AbortError") setError(e.message);
       })
@@ -67,6 +75,17 @@ export default function ReadingsPage({
     setForm({ slot: "morning", value: "" });
     setPendingDelete(null);
   };
+  function beginEdit(reading) {
+    setEditing(reading.id);
+    setForm({
+      date: reading.date,
+      slot: reading.slot,
+      value: String(reading.value),
+    });
+    setError("");
+    setMessage("");
+    setPendingDelete(null);
+  }
   async function save(e) {
     e.preventDefault();
     setError("");
@@ -122,7 +141,7 @@ export default function ReadingsPage({
   }
   return (
     <>
-      <header className="border-b border-line bg-white">
+      <header className="print:hidden border-b border-line bg-white">
         <div className="mx-auto flex max-w-6xl items-center gap-5 px-5 py-4 sm:px-8">
           <a
             href="/"
@@ -145,7 +164,7 @@ export default function ReadingsPage({
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12">
+      <main className="print:hidden mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12">
         <div className="mb-7 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between [&_h1]:mb-2 [&_h1]:text-3xl [&_h1]:font-bold [&_h1]:tracking-tight [&_p]:text-muted">
           <div>
             <p className="mb-2 text-[11px] font-bold tracking-widest text-muted">
@@ -252,82 +271,40 @@ export default function ReadingsPage({
             <div className="flex items-center justify-between gap-2 [&_h2]:text-xl [&_h2]:font-bold">
               <div>
                 <p className="mb-2 text-[11px] font-bold tracking-widest text-muted">
-                  DAILY JOURNAL
+                  GLUCOSE JOURNAL
                 </p>
-                <h2>{displayDate(date)}</h2>
+                <h2>Recent readings</h2>
               </div>
               <span className="shrink-0 rounded-md bg-sage px-2 py-1 text-xs text-muted">
-                {reports?.daily.count ?? 0} / 4 readings
+                Latest 5
               </span>
             </div>
             {loading ? (
               <p role="status">Loading your readings…</p>
             ) : reports ? (
               <>
-                <div className="mt-4 divide-y divide-line">
-                  {Object.entries(slots).map(([key, label]) => {
-                    const reading = reports.daily.readings.find(
-                      (r) => r.slot === key,
-                    );
-                    return (
-                      <div
-                        className="flex min-h-18 items-center gap-3 py-2"
-                        key={key}
-                      >
-                        <span className="hidden size-8 shrink-0 place-items-center rounded-full bg-sage text-muted sm:grid">
-                          {key === "morning" ? "☀" : "◷"}
-                        </span>
-                        <div className="flex-1 text-sm [&>small]:block [&>small]:text-xs [&>small]:text-muted">
-                          <strong>{label}</strong>
-                          <small>
-                            {reading ? "Recorded" : "No reading yet"}
-                          </small>
-                        </div>
-                        {reading ? (
-                          <>
-                            <strong className="shrink-0 text-xl [&>small]:text-[10px] [&>small]:font-normal [&>small]:text-muted">
-                              {reading.value}
-                              <small> mg/dl</small>
-                            </strong>
-                            <div className="flex flex-col text-xs font-semibold text-accent [&>button]:rounded [&>button]:px-1 [&>button]:py-1 [&>button]:hover:underline">
-                              <button
-                                aria-label={`Edit ${label}`}
-                                disabled={busy}
-                                onClick={() => {
-                                  setEditing(reading.id);
-                                  setForm({
-                                    date: reading.date,
-                                    slot: reading.slot,
-                                    value: String(reading.value),
-                                  });
-                                  setError("");
-                                  setMessage("");
-                                  setPendingDelete(null);
-                                }}
-                              >
-                                Edit
-                              </button>
-                              <button
-                                aria-label={`Delete ${label}`}
-                                disabled={busy}
-                                onClick={() => setPendingDelete(reading.id)}
-                              >
-                                Delete
-                              </button>
-                            </div>
-                          </>
-                        ) : (
-                          <span className="text-muted">—</span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-                {reports.daily.count === 0 && (
-                  <p className="mt-3 text-sm leading-relaxed text-muted">
-                    A fresh page. Add your first reading for this date.
-                  </p>
-                )}
+                <ReadingList
+                  readings={recent}
+                  slots={slots}
+                  formatDate={displayDate}
+                  busy={busy}
+                  onEdit={beginEdit}
+                  onDelete={setPendingDelete}
+                />
+                <details className="mt-4 border-t border-line pt-4">
+                  <summary className="font-semibold text-accent">
+                    Daily readings · {displayDate(date)} ({reports.daily.count}{" "}
+                    / 4)
+                  </summary>
+                  <ReadingList
+                    readings={reports.daily.readings}
+                    slots={slots}
+                    formatDate={displayDate}
+                    busy={busy}
+                    onEdit={beginEdit}
+                    onDelete={setPendingDelete}
+                  />
+                </details>
                 {pendingDelete && (
                   <div
                     className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm [&>button]:mr-3 [&>button]:mt-2"
@@ -336,7 +313,7 @@ export default function ReadingsPage({
                   >
                     <p>Delete this reading?</p>
                     <button
-                      className="font-semibold text-red-800"
+                      className="rounded-md bg-red-700 px-3 py-2 font-semibold text-white hover:bg-red-800"
                       disabled={busy}
                       onClick={() => remove(pendingDelete)}
                     >
@@ -430,6 +407,7 @@ export default function ReadingsPage({
           <span>Sweety is a personal record, not medical advice.</span>
         </footer>
       </main>
+      <ReportHistory api={api} today={today} revision={refresh} />
     </>
   );
 }
