@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: sweety_local
       POSTGRES_DB: sweety
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
       - sweety_data:/var/lib/postgresql/data
     healthcheck:
