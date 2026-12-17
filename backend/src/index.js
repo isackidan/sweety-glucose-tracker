@@ -7,7 +7,16 @@ const secret = process.env.JWT_SECRET;
 if (!secret || secret.length < 32 || secret.includes("replace-with"))
   throw new Error("Set a random JWT_SECRET of at least 32 characters in .env.");
 if (!process.env.DATABASE_URL) throw new Error("Set DATABASE_URL in .env.");
-await pool.query("SELECT 1");
+try {
+  await pool.query("SELECT 1");
+} catch (error) {
+  if (error.code !== "ECONNREFUSED") throw error;
+  console.error(
+    "PostgreSQL is not accepting connections. Start the database configured in DATABASE_URL, run npm run db:migrate, and restart the app.",
+  );
+  await pool.end();
+  process.exit(1);
+}
 const app = createApp(pool, secret);
 const frontend = fileURLToPath(
   new URL("../../frontend/dist/", import.meta.url),

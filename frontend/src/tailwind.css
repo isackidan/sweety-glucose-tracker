@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #243d38;
+  --color-muted: #566d62;
+  --color-accent: #155d54;
+  --color-line: #dfe6dc;
+  --color-sage: #e7ecdf;
+  --color-canvas: #f5f6f1;
+}
+
+@layer base {
+  body {
+    @apply bg-canvas font-sans text-ink;
+  }
+  button:not(:disabled) {
+    @apply cursor-pointer;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}
